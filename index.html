@@ -1,15 +1,88 @@
-<html>
-    <head><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.css">
-        <link rel="stylesheet" href="index.css">
-    </head>
-    <body>
-        <h1>Blackjack</h1>
-        <p id="message-el">Want to play a round?</p>
-        <p id="cards-el">Cards:</p>
-        <p id="sum-el">Sum:</p>
-        <button onclick="startGame()">START GAME</button>
-        <button onclick="newCard()">NEW CARD</button>
-        <p id="player-el"></p>
-        <script src="index.js"></script>
-    </body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackjack</title>
+<style>
+:root{--felt:#0d5c3a;--felt2:#083d27;--gold:#e8b84a;--txt:#f4f7f2}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at center,var(--felt),var(--felt2));font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--txt);display:flex;flex-direction:column;align-items:center;padding:20px 14px}
+h1{margin:6px 0 2px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);font-size:1.6rem}
+.chips{font-size:1rem;margin-bottom:12px}
+.chips b{color:var(--gold)}
+.table{width:100%;max-width:560px;background:#0a4a30aa;border:2px solid #ffffff22;border-radius:22px;padding:18px}
+.hand h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;margin:0 0 8px;color:#cfe5d8;display:flex;justify-content:space-between}
+.cards{display:flex;gap:8px;min-height:92px;flex-wrap:wrap}
+.card{width:62px;height:88px;background:#fff;color:#111;border-radius:8px;display:flex;flex-direction:column;justify-content:space-between;padding:6px 7px;font-weight:700;box-shadow:0 4px 10px #0006;animation:deal .25s ease-out}
+.card.red{color:#c0272d}.card .s{align-self:flex-end;font-size:1.3rem}
+.card.back{background:repeating-linear-gradient(45deg,#7b1f2b,#7b1f2b 6px,#9c2a39 6px,#9c2a39 12px);border:3px solid #fff}
+@keyframes deal{from{transform:translateY(-14px);opacity:0}}
+.msg{text-align:center;font-size:1.15rem;min-height:2.6em;margin:16px 0;display:flex;align-items:center;justify-content:center}
+.bet{display:flex;justify-content:center;gap:8px;align-items:center;margin-bottom:12px;font-size:.9rem}
+.bet button{padding:6px 12px;font-size:.9rem}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:12px 22px;font-size:1rem;font-weight:700;cursor:pointer;background:var(--gold);color:#2a1f00;transition:transform .05s,filter .15s}
+button:hover:not(:disabled){filter:brightness(1.1)}button:active:not(:disabled){transform:scale(.96)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.alt{background:#ffffff1f;color:var(--txt)}
+</style>
+</head>
+<body>
+<h1>Blackjack</h1>
+<div class="chips">Chips: <b id="chips">$200</b> · Bet: <b id="bet">$20</b></div>
+<main class="table">
+  <section class="hand"><h2><span>Dealer</span><span id="dsum"></span></h2><div class="cards" id="dealer"></div></section>
+  <div class="msg" id="msg">Place your bet and deal a hand.</div>
+  <section class="hand"><h2><span>You</span><span id="psum"></span></h2><div class="cards" id="player"></div></section>
+  <div class="bet" id="betrow">Bet:
+    <button class="alt" data-b="-10">−10</button><button class="alt" data-b="10">+10</button><button class="alt" data-b="50">+50</button>
+  </div>
+  <div class="actions">
+    <button id="deal">Deal</button>
+    <button id="hit" disabled>Hit</button>
+    <button id="stand" class="alt" disabled>Stand</button>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const suits=["♠","♥","♦","♣"],ranks=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+let deck,player,dealer,chips=200,bet=20,playing=false;
+function newDeck(){deck=[];for(const s of suits)for(const r of ranks)deck.push({r,s});for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}
+const draw=()=>{if(deck.length<10)newDeck();return deck.pop()};
+function total(h){let t=0,a=0;for(const c of h){if(c.r==="A"){a++;t+=11}else t+=["J","Q","K"].includes(c.r)?10:+c.r}while(t>21&&a){t-=10;a--}return t}
+const cardEl=c=>`<div class="card ${c.s==="♥"||c.s==="♦"?"red":""}"><span>${c.r}</span><span class="s">${c.s}</span></div>`;
+function render(hideDealer){
+  $("player").innerHTML=player.map(cardEl).join("");
+  $("dealer").innerHTML=dealer.map((c,i)=>hideDealer&&i===1?'<div class="card back"></div>':cardEl(c)).join("");
+  $("psum").textContent=player.length?"Total "+total(player):"";
+  $("dsum").textContent=dealer.length?(hideDealer?"Showing "+total([dealer[0]]):"Total "+total(dealer)):"";
+  $("chips").textContent="$"+chips;$("bet").textContent="$"+bet;
+  $("hit").disabled=$("stand").disabled=!playing;$("deal").disabled=playing||chips<=0&&false;
+  $("betrow").style.visibility=playing?"hidden":"visible";
+}
+function end(text,delta){playing=false;chips+=delta;
+  if(chips<=0){text+=" You're out of chips — dealing again resets to $200.";}
+  $("msg").textContent=text;render(false)}
+function start(){
+  if(chips<=0)chips=200;
+  if(bet>chips)bet=chips;
+  if(!deck)newDeck();
+  player=[draw(),draw()];dealer=[draw(),draw()];playing=true;
+  $("msg").textContent="Hit or stand?";render(true);
+  if(total(player)===21){const dealerBJ=total(dealer)===21;dealerBJ?end("Both have Blackjack — push.",0):end("Blackjack! You win $"+Math.floor(bet*1.5)+".",Math.floor(bet*1.5))}
+}
+function hit(){player.push(draw());render(true);const t=total(player);
+  if(t>21)end("Bust at "+t+". Dealer wins.",-bet);else if(t===21)stand()}
+function stand(){while(total(dealer)<17)dealer.push(draw());
+  const p=total(player),d=total(dealer);
+  if(d>21)end("Dealer busts with "+d+". You win $"+bet+"!",bet);
+  else if(p>d)end("You win, "+p+" to "+d+"! +$"+bet,bet);
+  else if(p<d)end("Dealer wins, "+d+" to "+p+". −$"+bet,-bet);
+  else end("Push — "+p+" each.",0)}
+$("deal").onclick=start;$("hit").onclick=hit;$("stand").onclick=stand;
+$("betrow").onclick=e=>{const b=e.target.dataset.b;if(!b||playing)return;bet=Math.max(10,Math.min(Math.max(chips,10),bet+ +b));render(false)};
+addEventListener("keydown",e=>{if(e.key==="h"&&playing)hit();if(e.key==="s"&&playing)stand();if(e.key==="Enter"&&!playing)start()});
+player=[];dealer=[];render(false);
+</script>
+</body>
 </html>
